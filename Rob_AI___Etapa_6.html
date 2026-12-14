@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rob AI — Etapa 6</title>
+<meta name="claude:search" content="Rob AI é um painel para construir uma IA de programação e jogos 3D em etapas. As Etapas 1 a 6 trazem interface responsiva para Android, cinco modalidades de treinamento, memória persistente em IndexedDB com backups, pesquisa em fontes abertas, avaliação por exercícios em sandbox com pontuação de 0 a 10.000, e uma pequena rede neural própria (perceptron multicamadas com backpropagation) que classifica textos. Parecido com um painel de treinamento de modelos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f5f6f8;--card:#fff;--tx:#1b1f27;--mut:#667085;--bd:#e1e4ea;--ac:#3355ff;--ok:#12805c;--wa:#b7791f;--er:#c0362c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12141a;--card:#1b1e27;--tx:#e8eaf0;--mut:#9aa1b2;--bd:#2c3040;--ac:#7b93ff;--ok:#4cc9a0;--wa:#e5b64f;--er:#ff7b70}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12141a;--card:#1b1e27;--tx:#e8eaf0;--mut:#9aa1b2;--bd:#2c3040;--ac:#7b93ff;--ok:#4cc9a0;--wa:#e5b64f;--er:#ff7b70}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);white-space:nowrap}
+.pill.training,.pill.researching,.pill.analyzing,.pill.testing{color:var(--ac);border-color:var(--ac)}
+.pill.done{color:var(--ok);border-color:var(--ok)}.pill.paused{color:var(--wa);border-color:var(--wa)}.pill.error{color:var(--er);border-color:var(--er)}
+nav{display:flex;overflow-x:auto;gap:4px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{flex:0 0 auto}
+main{padding:12px;max-width:760px;margin:0 auto}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 8px}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
+nav button{border:0;background:none;color:var(--mut)}nav button.on{color:var(--ac);font-weight:600;background:var(--bg)}
+button.pri{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+input,textarea,select{width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}
+textarea{min-height:90px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1 1 auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.score{border:1px solid var(--bd);border-radius:10px;padding:8px}.score b{display:block;font-size:20px}.score span{font-size:12px;color:var(--mut)}
+.bar{height:8px;background:var(--bg);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+.mod{border-top:1px solid var(--bd);padding:10px 0}.mod:first-of-type{border-top:0}
+.mod .h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.mut{color:var(--mut);font-size:13px}
+#con{font:12px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:10px;padding:8px;max-height:50vh;overflow:auto;white-space:pre-wrap}
+.item{border-top:1px solid var(--bd);padding:8px 0;display:flex;gap:8px;align-items:flex-start}.item>div{flex:1;min-width:0;word-break:break-word}
+label.sw{display:flex;gap:10px;align-items:center;min-height:44px}label.sw input{width:22px;min-height:22px}
+</style>
+</head>
+<body>
+<header><h1>Rob AI <span class="mut">· Etapa 6</span></h1><span id="state" class="pill">Ocioso</span></header>
+<nav id="nav"></nav>
+<main>
+<div class="card" id="permBar" hidden style="border-color:var(--wa)"><h2>Permitir armazenamento</h2>
+ <p class="mut" style="margin:0 0 8px">Para o navegador não apagar a memória da Rob AI quando o celular estiver com pouco espaço, toque em permitir.</p>
+ <div class="row"><button class="pri" id="permAsk">Permitir armazenamento</button><button id="permSave">Salvar backup no celular</button></div></div>
+<section id="s-painel">
+ <div class="card"><h2>Pontuação geral (0–10.000)</h2>
+  <div class="grid" id="scores"></div>
+  <p class="mut">As pontuações vêm só de avaliações executadas na aba Avaliação. Sem avaliação, aparecem como “não avaliado”. Nenhum valor é inventado.</p></div>
+ <div class="card"><h2>Rede neural</h2><p class="mut" style="margin:0" id="nnsum">…</p></div>
+ <div class="card"><h2>Memória</h2><p class="mut" style="margin:0" id="memsum">…</p></div>
+</section>
+<section id="s-treinar">
+ <div class="card"><h2>Treinar</h2>
+  <button class="pri" id="btnAll" style="width:100%">TREINAR (TODOS)</button>
+  <div class="row"><button id="btnPause" disabled>Pausar</button><button id="btnStop" disabled>Parar</button></div>
+  <p class="mut">Ordem em TODOS: Código → Gramática → Correção de erros → Escrita, uma de cada vez. Cada modalidade verifica o armazenamento e pesquisa alguns tópicos em fontes abertas (Wikipédia, MDN, GitHub). Conhecimento armazenado não é aprendizado da rede: os exercícios e as notas chegam na Etapa 5. Se a página estiver hospedada com bloqueio de rede, as pesquisas falham e o histórico registra a falha.</p></div>
+ <div class="card" id="resume" hidden></div>
+ <div class="card" id="report" hidden></div>
+ <div class="card" id="mods"></div>
+</section>
+<section id="s-memoria">
+ <div class="card"><h2>Banco de conhecimento</h2>
+  <input id="kTitle" placeholder="Título"><div style="height:8px"></div>
+  <textarea id="kText" placeholder="Conteúdo (documentação, exemplo de código, solução…)"></textarea>
+  <div class="row"><select id="kCat"></select><input id="kSrc" placeholder="Fonte (URL ou nota)"></div>
+  <div class="row"><button class="pri" id="kAdd">Salvar conhecimento</button><button id="kCancel" hidden>Cancelar edição</button></div></div>
+ <div class="card"><div class="row"><input id="kQ" placeholder="Pesquisar na memória…"><select id="kF"></select></div><div id="klist"></div>
+  <div class="row"><button id="exp">Exportar backup</button><button id="imp">Restaurar backup</button></div>
+  <input type="file" id="file" accept="application/json" hidden></div>
+ <div class="card"><h2>Backups</h2><p id="stor" class="mut"></p><div id="blist"></div><div class="row"><button id="bNow">Criar backup agora</button></div></div>
+ <div class="card"><h2>Histórico de treinamentos</h2><div id="hist" class="mut">…</div></div>
+</section>
+<section id="s-aval">
+ <div class="card"><h2>Avaliação (0–10.000)</h2><p id="evsum" class="mut">Nenhuma avaliação ainda.</p>
+  <div class="bar"><i id="evprog"></i></div>
+  <svg viewBox="0 0 300 80" width="100%" height="80" role="img" aria-label="Evolução da pontuação geral"><line x1="0" y1="75" x2="300" y2="75" stroke="var(--bd)"/><g id="evline"></g></svg>
+  <div id="evbars"></div>
+  <div class="row"><button class="pri" id="evRun">Avaliar Rob AI</button><button id="evCal">Verificar avaliador</button></div></div>
+ <div class="card"><h2>Verificação do avaliador</h2><div id="calres" class="mut">Roda cada exercício com a solução de referência (deve acertar tudo) e com uma resposta errada (deve falhar). Não altera a pontuação.</div></div>
+ <div class="card"><h2>Como a pontuação é calculada</h2><p class="mut">Cada exercício vale pelos testes que passa. Código roda em sandbox isolado, gramática compara com respostas aceitas, e escrita usa uma heurística simples (limitada). A nota de cada categoria é a fração ponderada de acertos multiplicada pelo teto atual, que é 10.000 × (exercícios do banco ÷ 60), no máximo 10.000. Com o banco pequeno de hoje, até uma IA perfeita fica longe de 10.000 e isso é intencional. A geral é a média das categorias. Horas de treino e páginas pesquisadas não contam. O solucionador atual só reutiliza soluções salvas na memória com título <code>ex:id</code>; sem rede neural nem gerador, a nota tende a zero.</p></div>
+</section>
+<section id="s-rede">
+ <div class="card"><h2>Rede neural experimental</h2>
+  <p class="mut" id="nnstat">…</p>
+  <div class="bar"><i id="nnbar"></i></div><p class="mut" id="nnprog"></p>
+  <div class="row"><button class="pri" id="nnTrain">Treinar rede</button><button id="nnPause" disabled>Pausar</button><button id="nnStop" disabled>Parar</button></div>
+  <div class="row"><button id="nnSan">Teste de sanidade</button></div><div id="nnsanres" class="mut"></div></div>
+ <div class="card"><h2>Testar a rede</h2><textarea id="nnIn" placeholder="Cole um texto para a rede classificar…"></textarea><button id="nnTry" style="width:100%;margin-top:8px">Classificar</button><div id="nnout" class="mut"></div></div>
+ <div class="card"><h2>O que esta rede é (e não é)</h2><p class="mut">É um perceptron de uma camada oculta (512 → 32 → 4, com 16.548 parâmetros), escrito do zero e treinado por backpropagation com os conhecimentos que você e a pesquisa guardaram na Memória. Ela só classifica um texto em Programação, Gramática, Correção de erros ou Escrita. Não gera código, não conversa e não entende o que lê. A acurácia de validação é medida em poucos exemplos e por isso é instável. A nota de capacidade da aba Avaliação não usa esta rede.</p></div>
+</section>
+<section id="s-projetos"><div class="card"><h2>Projetos e editor</h2><p class="mut">O criador de jogos, o editor, o ambiente de testes isolado e o versionamento chegam nas Etapas 7 e 8.</p></div></section>
+<section id="s-console"><div class="card"><h2>Console</h2><div id="con"></div><div class="row"><button id="clrCon">Limpar</button></div></div></section>
+<section id="s-config">
+ <div class="card"><h2>Configurações</h2>
+  <label class="sw"><input type="checkbox" id="cEco"> Modo econômico (pausa maior entre etapas, menos CPU e bateria)</label>
+  <label class="sw"><input type="checkbox" id="cAuto"> Backup automático (mantém os 8 mais recentes)</label>
+  <label class="sw"><input type="checkbox" id="cExt" disabled> Modelo externo auxiliar (reservado para o futuro)</label>
+  <select id="cTheme"><option value="auto">Tema automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select>
+  <div class="row"><button id="wipe" style="color:var(--er)">Apagar todos os dados</button></div></div>
+ <div class="card"><h2>Armazenamento do celular</h2><p class="mut" id="permTxt">…</p>
+  <div class="row"><button class="pri" id="permAsk2">Permitir armazenamento</button><button id="permSave2">Salvar backup no celular</button></div>
+  <p class="mut">Páginas web não podem abrir o aviso de permissão de armazenamento do Android. Há duas formas: (1) pedir ao navegador para tornar os dados persistentes (botão acima) e (2) salvar um arquivo de backup numa pasta que você escolhe no celular.</p></div>
+</section>
+</main>
+<script>
+/* ===== Módulos internos (cada bloco poderá virar um arquivo próprio) ===== */
+
+/* --- Logger --- */
+const Log=(()=>{const el=()=>document.getElementById('con');
+ const w=(lvl,m)=>{const e=el();if(e){e.textContent+=`[${new Date().toLocaleTimeString()}] ${lvl} ${m}\n`;e.scrollTop=e.scrollHeight}};
+ window.addEventListener('error',ev=>w('ERRO',ev.message));
+ window.addEventListener('unhandledrejection',ev=>w('ERRO',String(ev.reason)));
+ return{info:m=>w('INFO',m),err:m=>w('ERRO',m)}})();
+
+/* --- Config (localStorage, só valores pequenos) --- */
+const Config=(()=>{const K='robai.cfg',d={eco:false,theme:'auto',auto:true};let c={...d};
+ try{c={...d,...JSON.parse(localStorage.getItem(K)||'{}')}}catch(e){}
+ return{get:k=>c[k],set(k,v){c[k]=v;try{localStorage.setItem(K,JSON.stringify(c))}catch(e){}}}})();
+
+/* --- Storage (IndexedDB) --- */
+const Store=(()=>{let db=null;
+ const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('robai',4);
+  r.onupgradeneeded=()=>{const d=r.result;[['knowledge',1],['history',1],['backups',1],['evals',1],['model',0],['selftest',0]].forEach(([n,a])=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,a?{keyPath:'id',autoIncrement:true}:{keyPath:'id'})})};
+  r.onsuccess=()=>{db=r.result;db.onversionchange=()=>{db.close()};res()};r.onblocked=()=>Log.err('Atualização do banco bloqueada: feche outras abas da Rob AI e recarregue.');r.onerror=()=>rej(r.error)});
+ const tx=(s,m,f)=>new Promise((res,rej)=>{const t=db.transaction(s,m);const q=f(t.objectStore(s));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});
+ return{open,add:(s,v)=>tx(s,'readwrite',o=>o.add(v)),put:(s,v)=>tx(s,'readwrite',o=>o.put(v)),get:(s,k)=>tx(s,'readonly',o=>o.get(k)),
+  all:s=>tx(s,'readonly',o=>o.getAll()),del:(s,k)=>tx(s,'readwrite',o=>o.delete(k)),clear:s=>tx(s,'readwrite',o=>o.clear())}})();
+
+/* --- Conhecimento (CRUD, categorias, duplicatas, backup) --- */
+const CATS=['Código','Gramática','Correção de erros','Escrita'];
+const Know=(()=>{
+ const hash=s=>{let h=5381;s=s.toLowerCase().replace(/\s+/g,' ').trim();for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)};
+ return{
+  async add({title,text,cat,src}){if(!title.trim()||!text.trim())throw new Error('Título e conteúdo são obrigatórios.');
+   const hs=hash(text),all=await Store.all('knowledge');
+   if(all.some(k=>k.hash===hs))throw new Error('Conteúdo duplicado: já existe na memória.');
+   await Store.add('knowledge',{title:title.trim(),text:text.trim(),cat,src:src.trim(),hash:hs,created:Date.now()})},
+  list:async q=>{const a=await Store.all('knowledge');q=(q||'').toLowerCase();return a.filter(k=>!q||(k.title+k.text+k.cat+k.src).toLowerCase().includes(q)).reverse()},
+  remove:id=>Store.del('knowledge',id),
+  async update(id,{title,text,cat,src}){if(!title.trim()||!text.trim())throw new Error('Título e conteúdo são obrigatórios.');
+   const old=await Store.get('knowledge',id);if(!old)throw new Error('Item não encontrado.');
+   const hs=hash(text);if((await Store.all('knowledge')).some(k=>k.id!==id&&k.hash===hs))throw new Error('Conteúdo duplicado: já existe outro item igual.');
+   await Store.put('knowledge',{...old,title:title.trim(),text:text.trim(),cat,src:src.trim(),hash:hs,updated:Date.now(),rev:(old.rev||1)+1})},
+  async snapshot(manual){const data=await Know.exportAll();await Store.add('backups',{ts:Date.now(),manual:!!manual,size:data.length,data});
+   const all=await Store.all('backups');for(const b of all.slice(0,Math.max(0,all.length-8)))await Store.del('backups',b.id)},
+  _t:null,touch(){if(!Config.get('auto'))return;clearTimeout(Know._t);Know._t=setTimeout(()=>Know.snapshot().then(()=>{Log.info('Backup automático salvo.');UI.refresh()}).catch(e=>Log.err('Backup falhou: '+e)),3000)},
+  async restoreBackup(id){const b=await Store.get('backups',id);if(!b)throw new Error('Backup não encontrado.');const d=JSON.parse(b.data);
+   await Know.snapshot();await Store.clear('knowledge');await Store.clear('history');
+   for(const k of d.knowledge){delete k.id;await Store.add('knowledge',k)}for(const h of d.history){delete h.id;await Store.add('history',h)}},
+  async exportAll(){return JSON.stringify({app:'robai',v:1,knowledge:await Store.all('knowledge'),history:await Store.all('history')})},
+  async restore(json){const d=JSON.parse(json);if(d.app!=='robai'||!Array.isArray(d.knowledge)||!Array.isArray(d.history))throw new Error('Arquivo de backup inválido.');
+   const have=new Set((await Store.all('knowledge')).map(k=>k.hash));let n=0;
+   for(const k of d.knowledge){if(have.has(k.hash)||!k.title||!k.text)continue;delete k.id;await Store.add('knowledge',k);n++}
+   for(const h of d.history){delete h.id;await Store.add('history',h)}return n}}})();
+
+/* --- Avaliação (Etapa 5): banco de exercícios, sandbox, pontuação --- */
+const CATS8=[['prog','Programação'],['gram','Gramática'],['fix','Correção de erros'],['write','Escrita'],['logic','Raciocínio lógico'],['prob','Resolução de problemas'],['games','Desenvolvimento de jogos']];
+const TARGET=60;
+function sandboxMain(){
+ function workerMain(){onmessage=function(e){var d=e.data;try{var f=new Function(d.code+'\n;return typeof '+d.fn+'==="function"?'+d.fn+':null')();if(!f)throw new Error('função '+d.fn+' não definida');var pass=0;d.cases.forEach(function(c){try{if(JSON.stringify(f.apply(null,JSON.parse(JSON.stringify(c[0]))))===JSON.stringify(c[1]))pass++}catch(x){}});postMessage({pass:pass,total:d.cases.length})}catch(x){postMessage({error:String(x.message||x),pass:0,total:d.cases.length})}}}
+ window.addEventListener('message',function(e){var d=e.data,w;try{w=new Worker(URL.createObjectURL(new Blob(['('+workerMain.toString()+')()'],{type:'text/javascript'})))}catch(x){parent.postMessage({rob:1,error:'Worker indisponível: execução recusada por segurança',pass:0,total:d.cases.length},'*');return}
+  var t=setTimeout(function(){w.terminate();parent.postMessage({rob:1,error:'Tempo esgotado',pass:0,total:d.cases.length},'*')},d.ms);
+  w.onmessage=function(m){clearTimeout(t);w.terminate();parent.postMessage({rob:1,error:m.data.error,pass:m.data.pass,total:m.data.total},'*')};w.postMessage(d)})}
+const Sandbox={run(code,fn,cases,ms=3000){return new Promise(res=>{const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.style.display='none';
+ let t;const done=r=>{clearTimeout(t);removeEventListener('message',h);f.remove();res(r)};
+ const h=e=>{if(e.source===f.contentWindow&&e.data&&e.data.rob)done(e.data)};
+ t=setTimeout(()=>done({error:'Tempo esgotado no sandbox',pass:0,total:cases.length}),ms+2000);
+ addEventListener('message',h);f.onload=()=>f.contentWindow.postMessage({code,fn,cases,ms},'*');
+ f.srcdoc='<scr'+'ipt>('+sandboxMain.toString()+')()</scr'+'ipt>';document.body.appendChild(f)})}};
+const EX=[
+{id:'soma',cat:'prog',w:1,kind:'code',fn:'soma',p:'Escreva soma(arr): devolve a soma dos números do array (0 se vazio).',cases:[[[[1,2,3]],6],[[[]],0],[[[-1,1]],0]],ref:'function soma(a){return a.reduce(function(x,y){return x+y},0)}'},
+{id:'inverter',cat:'prog',w:1,kind:'code',fn:'inverter',p:'Escreva inverter(texto): devolve o texto de trás para frente.',cases:[[['abc'],'cba'],[[''],''],[['ab c'],'c ba']],ref:'function inverter(s){return s.split("").reverse().join("")}'},
+{id:'maximo',cat:'fix',w:1,kind:'code',fn:'maximo',p:'Corrija e devolva a função completa: function maximo(a){var m=0;for(var i=0;i<a.length;i++){if(a[i]>m)m=a[i]}return m}',cases:[[[[-5,-2,-9]],-2],[[[1,7,3]],7]],ref:'function maximo(a){var m=a[0];for(var i=1;i<a.length;i++){if(a[i]>m)m=a[i]}return m}'},
+{id:'ultimo',cat:'fix',w:1,kind:'code',fn:'ultimo',p:'Corrija e devolva a função completa: function ultimo(a){return a[a.length]}',cases:[[[[1,2,3]],3],[[['x']],'x']],ref:'function ultimo(a){return a[a.length-1]}'},
+{id:'proximo',cat:'logic',w:2,kind:'code',fn:'proximo',p:'Escreva proximo(seq): devolve o próximo número de uma progressão aritmética ou geométrica.',cases:[[[[2,4,6,8]],10],[[[3,9,27]],81],[[[10,7,4]],1]],ref:'function proximo(s){var d=s[1]-s[0],ok=true;for(var i=1;i<s.length;i++){if(s[i]-s[i-1]!==d)ok=false}return ok?s[s.length-1]+d:s[s.length-1]*(s[1]/s[0])}'},
+{id:'duplicados',cat:'prob',w:2,kind:'code',fn:'duplicados',p:'Escreva duplicados(arr): devolve, em ordem crescente e sem repetição, os valores que aparecem mais de uma vez.',cases:[[[[1,2,2,3,3,3]],[2,3]],[[[1,2]],[]],[[[5,5,1,1]],[1,5]]],ref:'function duplicados(a){var c={};a.forEach(function(x){c[x]=(c[x]||0)+1});return Object.keys(c).filter(function(k){return c[k]>1}).map(Number).sort(function(x,y){return x-y})}'},
+{id:'colide',cat:'games',w:2,kind:'code',fn:'colide',p:'Escreva colide(a,b): true se dois retângulos {x,y,w,h} se sobrepõem (encostar na borda não conta).',cases:[[[{x:0,y:0,w:10,h:10},{x:5,y:5,w:10,h:10}],true],[[{x:0,y:0,w:10,h:10},{x:20,y:0,w:5,h:5}],false],[[{x:0,y:0,w:10,h:10},{x:10,y:0,w:5,h:5}],false]],ref:'function colide(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}'},
+{id:'mover',cat:'games',w:1,kind:'code',fn:'mover',p:'Escreva mover(pos,vel,dt): devolve a nova posição {x,y} após dt segundos.',cases:[[[{x:0,y:0},{x:2,y:1},0.5],{x:1,y:0.5}],[[{x:1,y:1},{x:0,y:0},3],{x:1,y:1}]],ref:'function mover(p,v,dt){return {x:p.x+v.x*dt,y:p.y+v.y*dt}}'},
+{id:'g1',cat:'gram',w:1,kind:'text',accept:['chegaram'],p:'Complete com o verbo no pretérito perfeito: "Os alunos ____ (chegar) cedo."',ref:'chegaram'},
+{id:'g2',cat:'gram',w:1,kind:'text',accept:['havia','houve'],p:'Complete (uma palavra): "Ontem ____ (haver) muitos problemas no sistema."',ref:'houve'},
+{id:'e1',cat:'write',w:1,kind:'rubric',p:'Escreva de 2 a 4 frases com instruções para o usuário redefinir a senha por e-mail.',ref:'Para redefinir sua senha, abra a tela de login e toque em esqueci a senha. Informe o seu e-mail cadastrado e aguarde a mensagem. Abra o link recebido no e-mail e escolha uma nova senha com pelo menos oito caracteres.'}];
+async function grade(ex,ans){if(ans==null||String(ans).trim()==='')return{f:0,note:'sem resposta'};
+ if(ex.kind==='text'){const n=s=>s.toLowerCase().replace(/[.,;:!?]/g,'').trim();return{f:ex.accept.some(a=>n(a)===n(ans))?1:0}}
+ if(ex.kind==='rubric'){const t=ans.toLowerCase(),w=t.split(/\s+/).length,s=(t.match(/[.!?]/g)||[]).length,ok=[w>=25,s>=2,t.includes('senha'),/e-?mail|link/.test(t)];return{f:ok.filter(Boolean).length/ok.length,note:'heurística'}}
+ const r=await Sandbox.run(ans,ex.fn,ex.cases);return{f:r.error?0:r.pass/r.total,note:r.error||''}}
+const Solver={name:'Memória (soluções armazenadas)',async answer(ex){const k=(await Store.all('knowledge')).find(x=>x.title==='ex:'+ex.id);return k?k.text:null}};
+async function evaluate(solver){const items=[];for(const ex of EX){const g=await grade(ex,await solver.answer(ex));items.push({id:ex.id,cat:ex.cat,w:ex.w,f:g.f,note:g.note||''})}return items}
+function score(items){const sc={};let sum=0,n=0;for(const [c] of CATS8){const its=items.filter(i=>i.cat===c);if(!its.length){sc[c]=null;continue}const cap=10000*Math.min(1,EX.filter(e=>e.cat===c).length/TARGET),fr=its.reduce((a,i)=>a+i.w*i.f,0)/its.reduce((a,i)=>a+i.w,0);sc[c]=Math.round(cap*fr);sum+=sc[c];n++}return{sc,overall:n?Math.round(sum/n):null}}
+
+/* --- Rede neural (Etapa 6): MLP própria, backprop, SGD --- */
+const NN=(()=>{
+ const D=512,H=32,K=4,NP=D*H+H+H*K+K,CL=['Código','Gramática','Correção de erros','Escrita'];
+ let seed=1,m=null;const st={paused:false,stopped:false};
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const hh=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)%D};
+ const feat=t=>{const v=new Float32Array(D);t=t.toLowerCase();t.split(/[^a-zà-ú0-9_$.]+/).filter(Boolean).forEach(x=>v[hh('w'+x)]+=1);
+  for(let i=0;i+3<=t.length;i++)v[hh('c'+t.slice(i,i+3))]+=0.3;let n=0;for(let i=0;i<D;i++)n+=v[i]*v[i];n=Math.sqrt(n)||1;for(let i=0;i<D;i++)v[i]/=n;return v};
+ const init=()=>{seed=7;const r=(n,s)=>Float32Array.from({length:n},()=>(rnd()*2-1)*s);return{W1:r(D*H,Math.sqrt(6/(D+H))),b1:new Float32Array(H),W2:r(H*K,Math.sqrt(6/(H+K))),b2:new Float32Array(K)}};
+ const fwd=(p,x)=>{const h=new Float32Array(H);for(let j=0;j<H;j++){let s=p.b1[j];for(let i=0;i<D;i++)if(x[i])s+=x[i]*p.W1[i*H+j];h[j]=Math.max(0,s)}
+  const z=new Float32Array(K);let mx=-1e9;for(let k=0;k<K;k++){let s=p.b2[k];for(let j=0;j<H;j++)s+=h[j]*p.W2[j*K+k];z[k]=s;if(s>mx)mx=s}
+  let sum=0;for(let k=0;k<K;k++){z[k]=Math.exp(z[k]-mx);sum+=z[k]}for(let k=0;k<K;k++)z[k]/=sum;return{h,o:z}};
+ const step=(p,x,y,lr)=>{const{h,o}=fwd(p,x),d=Float32Array.from(o);d[y]-=1;const dh=new Float32Array(H);
+  for(let j=0;j<H;j++){let s=0;for(let k=0;k<K;k++){s+=d[k]*p.W2[j*K+k];p.W2[j*K+k]-=lr*d[k]*h[j]}dh[j]=h[j]>0?s:0}
+  for(let k=0;k<K;k++)p.b2[k]-=lr*d[k];
+  for(let j=0;j<H;j++){if(!dh[j])continue;p.b1[j]-=lr*dh[j];for(let i=0;i<D;i++)if(x[i])p.W1[i*H+j]-=lr*dh[j]*x[i]}
+  return -Math.log(o[y]+1e-9)};
+ const ctl=async()=>{while(st.paused&&!st.stopped)await new Promise(r=>setTimeout(r,200));if(st.stopped)throw new Error('stop')};
+ async function train(data,{epochs=40,lr=0.3,onEpoch,ctl:c}){const p=init(),tr=data.filter(d=>!d.val),va=data.filter(d=>d.val),hist=[];
+  for(let e=0;e<epochs;e++){await c();let loss=0;const idx=tr.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+   for(const i of idx)loss+=step(p,tr[i].x,tr[i].y,lr);loss/=tr.length||1;hist.push(loss);if(onEpoch)onEpoch(e+1,epochs,loss);await new Promise(r=>setTimeout(r,Config.get('eco')?60:0))}
+  const acc=s=>s.length?s.filter(d=>{const o=fwd(p,d.x).o;return o.indexOf(Math.max(...o))===d.y}).length/s.length:null;
+  return{p,hist,trainAcc:acc(tr),valAcc:acc(va),nTrain:tr.length,nVal:va.length}}
+ async function dataset(){return (await Store.all('knowledge')).filter(k=>CL.includes(k.cat)).map(k=>({x:feat(k.title+' '+k.text),y:CL.indexOf(k.cat),val:Math.abs(parseInt(k.hash,10)||k.id)%5===0}))}
+ return{
+  async load(){try{m=(await Store.get('model','main'))||null}catch(e){m=null}},
+  status(){if(!m)return 'Nenhum modelo treinado. Parâmetros aprendidos: <b>0</b>. Arquitetura: '+D+' → '+H+' → '+K+' ('+NP+' parâmetros, ainda não treinados).';
+   const f=v=>v==null?'não medida':(v*100).toFixed(0)+'%';
+   return `Modelo treinado em ${new Date(m.ts).toLocaleString()}: ${m.epochs} épocas · parâmetros aprendidos: <b>${NP}</b> · perda final ${m.loss.toFixed(3)} · acurácia de treino ${f(m.trainAcc)} (n=${m.nTrain}) · validação ${f(m.valAcc)} (n=${m.nVal}) · exemplos por categoria: ${m.counts.join('/')}`},
+  async run(onProg){const data=await dataset(),cnt=CL.map((_,k)=>data.filter(d=>d.y===k).length);
+   if(data.length<12||cnt.filter(c=>c>=3).length<2)throw new Error(`Dados insuficientes: ${data.length} conhecimentos (por categoria: ${cnt.join('/')}). São necessários pelo menos 12 no total e 3 em duas categorias.`);
+   st.paused=st.stopped=false;const r=await train(data,{epochs:40,lr:0.3,ctl,onEpoch:onProg});
+   m={id:'main',W1:r.p.W1,b1:r.p.b1,W2:r.p.W2,b2:r.p.b2,ts:Date.now(),epochs:40,loss:r.hist[r.hist.length-1],trainAcc:r.trainAcc,valAcc:r.valAcc,nTrain:r.nTrain,nVal:r.nVal,counts:cnt};
+   await Store.put('model',m);return m},
+  pause(){st.paused=!st.paused;return st.paused},stop(){st.stopped=true;st.paused=false},
+  async sanity(){const V=[['function','var','const','array','loop','return'],['verbo','sujeito','plural','crase','vírgula','concordância'],['bug','erro','falha','stack','corrigir','teste'],['explicar','texto','documentação','instruções','parágrafo','clareza']];
+   seed=99;const data=[];for(let c=0;c<4;c++)for(let n=0;n<30;n++){const t=Array.from({length:6},()=>V[c][Math.floor(rnd()*6)]).join(' ');data.push({x:feat(t),y:c,val:n%5===0})}
+   return train(data,{epochs:40,lr:0.3,ctl:async()=>{}})},
+  classify(t){if(!m)throw new Error('Treine a rede primeiro.');if(!t.trim())throw new Error('Digite um texto.');const o=fwd(m,feat(t)).o;return CL.map((c,k)=>[c,o[k]]).sort((a,b)=>b[1]-a[1])}}})();
+
+/* --- Pesquisa na internet (Etapa 3): busca, relevância, limpeza, fonte, duplicatas --- */
+const Research=(()=>{
+ const TOPICS={code:['JavaScript','Three.js','WebGL','Algoritmo','Estrutura de dados'],gram:['Concordância verbal','Pontuação','Crase'],fix:['Depuração','Teste de software','Tratamento de exceções'],write:['Documentação de software','Redação técnica']};
+ const CAT={code:'Código',gram:'Gramática',fix:'Correção de erros',write:'Escrita'};
+ const clean=h=>String(h).replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ').replace(/\s+/g,' ').trim();
+ const bad=/javascript:|data:text\/html|<\s*iframe|onerror\s*=|document\.cookie/i;
+ const rel=(q,t)=>{const w=q.toLowerCase().split(/\s+/).filter(x=>x.length>2);if(!w.length)return 0;const s=t.toLowerCase();return w.filter(x=>s.includes(x)).length/w.length};
+ const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}};
+ const SRC={
+  async wiki(q){const j=await get('https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&gsrsearch='+encodeURIComponent(q)+'&prop=extracts&exintro=1&explaintext=1&exlimit=3');
+   return Object.values((j.query||{}).pages||{}).map(p=>({title:p.title,text:p.extract||'',url:'https://pt.wikipedia.org/?curid='+p.pageid}))},
+  async mdn(q){const j=await get('https://developer.mozilla.org/api/v1/search?locale=pt-BR&size=3&q='+encodeURIComponent(q));
+   return (j.documents||[]).map(d=>({title:d.title,text:d.summary||'',url:'https://developer.mozilla.org'+d.mdn_url}))},
+  async gh(q){const j=await get('https://api.github.com/search/repositories?per_page=3&sort=stars&q='+encodeURIComponent(q));
+   return (j.items||[]).map(r=>({title:r.full_name,text:(r.description||'')+' (licença: '+((r.license&&r.license.spdx_id)||'não informada')+', stars: '+r.stargazers_count+')',url:r.html_url}))}};
+ const USE={code:['mdn','gh','wiki'],gram:['wiki'],fix:['mdn','wiki'],write:['wiki']};
+ async function run(mod,topic){const st={sources:0,knowledge:0,dups:0,rejected:0};let errs=0;
+  for(const s of USE[mod]){let items;try{items=await SRC[s](topic)}catch(e){errs++;Log.err(`Fonte ${s} falhou: ${e.message}`);continue}
+   for(const it of items){st.sources++;const text=clean(it.text),title=clean(it.title);
+    if(text.length<40||bad.test(it.text)||rel(topic,title+' '+text)<0.5){st.rejected++;continue}
+    try{await Know.add({title,text:text.slice(0,2000),cat:CAT[mod],src:it.url});st.knowledge++}catch(e){/duplicado/i.test(e.message)?st.dups++:st.rejected++}}
+   await new Promise(r=>setTimeout(r,Config.get('eco')?1500:500))}
+  if(errs===USE[mod].length)throw new Error('Nenhuma fonte acessível (rede, CORS ou política de segurança da página)');
+  return st}
+ return{steps(){const o={};for(const m in TOPICS)o[m]=TOPICS[m].map(t=>({n:'Pesquisar: '+t,s:'researching',run:()=>run(m,t)}));return o}}})();
+
+const Ckpt={k:'robai.ckpt',save(keys,all){try{localStorage.setItem(this.k,JSON.stringify({keys,all:!!all}))}catch(e){}},clear(){try{localStorage.removeItem(this.k)}catch(e){}},load(){try{return JSON.parse(localStorage.getItem(this.k)||'null')}catch(e){return null}}};
+
+/* --- Treinador (máquina de estados, sequência obrigatória, pausa/retomada) --- */
+const MODS=[{k:'code',n:'Código e programação'},{k:'gram',n:'Gramática'},{k:'fix',n:'Correção de erros'},{k:'write',n:'Escrita'}];
+const STATES={idle:'Ocioso',training:'Treinando',researching:'Pesquisando',analyzing:'Analisando',testing:'Testando',done:'Concluído',paused:'Pausado',error:'Erro'};
+const Trainer=(()=>{
+ let paused=false,stopped=false,running=false;const st={};MODS.forEach(m=>st[m.k]={status:'idle',progress:0});st.all={status:'idle',progress:0};
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const gate=async()=>{while(paused&&!stopped)await sleep(200);if(stopped)throw new Error('stop')};
+ /* Etapas reais por modalidade. Etapas 3 e 5 vão registrar aqui pesquisa e exercícios. */
+ const STEPS={_all:[{n:'Verificar escrita no armazenamento',s:'testing',async run(){await Store.put('selftest',{id:'t',v:Date.now()});const r=await Store.get('selftest','t');if(!r)throw new Error('Leitura falhou')}}]};
+ Object.assign(STEPS,Research.steps());
+ const api={st,isRunning:()=>running,
+  pause(){paused=!paused;UI.setState(paused?'paused':'training');Log.info(paused?'Treinamento pausado.':'Treinamento retomado.');return paused},
+  stop(){stopped=true;paused=false},
+  async run(keys,isAll){if(running)return;running=true;paused=stopped=false;UI.busy(true);const reps=[];$('report').hidden=true;if(isAll)st.all={status:'training',progress:0};
+   try{for(const k of keys){Ckpt.save(keys.slice(keys.indexOf(k)),isAll);const m=MODS.find(x=>x.k===k),t0=Date.now(),steps=STEPS._all.concat(STEPS[k]||[]),agg={sources:0,knowledge:0,dups:0,rejected:0,errs:[]};let ok=0,fail=0;
+     st[k]={status:'training',progress:0};UI.setState('training');UI.renderMods();Log.info('Iniciando: '+m.n);
+     for(let i=0;i<steps.length;i++){await gate();UI.setState(steps[i].s);
+      try{const r=await steps[i].run();ok++;if(r){agg.sources+=r.sources;agg.knowledge+=r.knowledge;agg.dups+=r.dups;agg.rejected+=r.rejected;Log.info(`OK: ${steps[i].n} (${r.knowledge} novos, ${r.dups} duplicados, ${r.rejected} rejeitados)`)}else Log.info('OK: '+steps[i].n)}catch(e){fail++;agg.errs.push(e.message);Log.err(steps[i].n+': '+e.message)}
+      st[k].progress=(i+1)/steps.length;if(isAll)st.all.progress=(keys.indexOf(k)+st[k].progress)/keys.length;UI.renderMods();await sleep(Config.get('eco')?600:120)}
+     st[k].status=fail?'error':'done';
+     const entry={mod:k,start:t0,end:Date.now(),stepsOk:ok,stepsFail:fail,
+      measured:{sources:agg.sources,knowledge:agg.knowledge,duplicates:agg.dups,rejected:agg.rejected,exercises:0,tests:0,correct:0,wrong:0},
+      errors:[...new Set(agg.errs)].slice(0,3),note:'Etapa 3: verificação do armazenamento e pesquisa em fontes abertas. Conhecimento armazenado não é aprendizado da rede; sem exercícios, pontuação não alterada.'};await Store.add('history',entry);reps.push(entry);
+     Log.info(`Concluído: ${m.n} (${ok} ok, ${fail} falha)`)}
+    Ckpt.clear();if(isAll)st.all.status=reps.some(h=>h.stepsFail)?'error':'done';UI.setState('done');UI.showReport(reps)}
+   catch(e){if(e.message==='stop'){Object.values(st).forEach(s=>{if(s.status==='training')s.status='idle'});Ckpt.clear();UI.setState('idle');Log.info('Treinamento interrompido.')}else{UI.setState('error');Log.err(e.message)}}
+   finally{running=false;UI.busy(false);UI.renderMods();UI.refresh();Know.touch()}}};
+ return api})();
+
+/* --- Interface --- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const UI={
+ setState(s){const e=$('state');e.textContent=STATES[s];e.className='pill '+s},
+ showReport(list){const e=$('report');if(!list.length)return;e.hidden=false;
+  e.innerHTML='<h2>Relatório do treinamento</h2>'+list.map(h=>`<div class="mod"><b>${MODS.find(m=>m.k===h.mod).n}</b><div class="mut">Tempo: ${((h.end-h.start)/1000).toFixed(1)} s · etapas: ${h.stepsOk} ok, ${h.stepsFail} falha<br>Fontes examinadas: ${h.measured.sources} · conhecimentos novos armazenados: ${h.measured.knowledge} · duplicados: ${h.measured.duplicates||0} · rejeitados: ${h.measured.rejected||0}<br>Exercícios realizados: 0 · testes de capacidade: 0 · acertos e erros: sem medição (Etapa 5)<br>Pontuação anterior: não avaliado · atual: não avaliado · evolução observada: nenhuma medida<br>Limitações: ${h.stepsFail?'falhas: '+esc((h.errors||[]).join(' | '))+'; ':''}armazenar conhecimento não altera a rede neural, que ainda não existe.</div></div>`).join('')+'<p class="mut">Tudo acima foi medido nesta execução; não há estimativas.</p>'},
+ async runEval(cal){const b1=$('evRun'),b2=$('evCal');b1.disabled=b2.disabled=true;UI.setState('testing');
+  try{if(cal){const rows=[];for(const ex of EX){const a=await grade(ex,ex.ref),w=await grade(ex,ex.fn?'function '+ex.fn+'(){return null}':'xyz');rows.push(`${ex.id}: referência ${a.f===1?'OK':'FALHOU ('+(a.note||a.f)+')'} · resposta errada ${w.f<1?'OK':'FALHOU'}`)}$('calres').innerHTML=rows.join('<br>');Log.info('Verificação do avaliador concluída.')}
+  else{const items=await evaluate(Solver),r=score(items);await Store.add('evals',{ts:Date.now(),solver:Solver.name,items,sc:r.sc,overall:r.overall,tests:items.length});Log.info('Avaliação registrada: geral '+r.overall)}
+  UI.setState('done')}catch(e){UI.setState('error');Log.err('Avaliação: '+e.message)}
+  b1.disabled=b2.disabled=false;UI.renderEval()},
+ async renderEval(){const ev=await Store.all('evals'),last=ev[ev.length-1],best=ev.reduce((m,e)=>Math.max(m,e.overall||0),0);
+  const val=k=>last?(k==='all'?last.overall:last.sc[k]):null,cnt=c=>EX.filter(e=>e.cat===c).length;
+  $('scores').innerHTML=[['all','Geral'],...CATS8].map(l=>{const v=val(l[0]);return `<div class="score"><b>${v==null?'—':v}</b><span>${l[1]}${v==null?' · não avaliado':''}</span></div>`}).join('');
+  $('evbars').innerHTML=CATS8.map(c=>{const v=val(c[0]);return `<div class="mut">${c[1]}: ${v==null?'não avaliado':v} (teto atual ${Math.round(10000*Math.min(1,cnt(c[0])/TARGET))}; ${cnt(c[0])}/${TARGET} exercícios)</div><div class="bar"><i style="width:${(v||0)/100}%"></i></div>`}).join('');
+  $('evsum').innerHTML=last?`Pontuação atual: <b>${last.overall}</b> / 10.000 · melhor: ${best} · última avaliação: ${new Date(last.ts).toLocaleString()} · solucionador: ${esc(last.solver)} · exercícios aplicados: ${last.tests}`:'Nenhuma avaliação ainda.';
+  const pts=ev.map((e,i)=>[ev.length>1?5+i/(ev.length-1)*290:150,75-(e.overall||0)/10000*70]);
+  $('evline').innerHTML=pts.length?`<polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--ac)"/>`).join(''):'';
+  $('evprog').style.width=((last?last.overall:0)/100)+'%'},
+ toast(msg,ms=7000){let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','alert');t.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;background:var(--card);color:var(--tx);border:1px solid var(--er);border-radius:12px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.25)';t.onclick=()=>{t.hidden=true};document.body.appendChild(t)}t.textContent=msg;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},ms);Log.err(msg)},
+ ask(msg){return new Promise(res=>{const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';o.innerHTML='<div class="card" style="max-width:420px;margin:0"><p></p><div class="row"><button data-v="0">Cancelar</button><button class="pri" data-v="1">Confirmar</button></div></div>';o.querySelector('p').textContent=msg;o.onclick=e=>{const v=e.target.dataset.v;if(v!==undefined){o.remove();res(v==='1')}};document.body.appendChild(o)})},
+ busy(b){$('btnAll').disabled=b;$('btnPause').disabled=!b;$('btnStop').disabled=!b;document.querySelectorAll('.mbtn').forEach(x=>x.disabled=b);$('btnPause').textContent='Pausar'},
+ renderMods(){$('mods').innerHTML='<h2>Modalidades</h2>'+[...MODS,{k:'all',n:'TODOS (Código → Gramática → Correção → Escrita)'}].map(m=>{const s=Trainer.st[m.k];
+  return `<div class="mod"><div class="h"><b>${m.n}</b><span class="pill ${s.status}">${STATES[s.status]}</span></div>
+  <div class="bar"><i style="width:${Math.round(s.progress*100)}%"></i></div>
+  <div class="row"><button class="mbtn" data-k="${m.k}" ${Trainer.isRunning()?'disabled':''}>Treinar ${m.n.split(' ')[0]}</button></div>
+  <div class="mut" id="ms-${m.k}">${m.k==='all'?'Executa as quatro em ordem, uma por vez.':''}</div></div>`}).join('')},
+ async refresh(){
+  const [kn,hi]=[await Store.all('knowledge'),await Store.all('history')];
+  $('memsum').textContent=`${kn.length} conhecimentos armazenados · ${hi.length} sessões de treinamento registradas.`;
+  MODS.forEach(m=>{const h=hi.filter(x=>x.mod===m.k),e=$('ms-'+m.k);if(!e)return;const c=kn.filter(k=>k.cat===({code:'Código',gram:'Gramática',fix:'Correção de erros',write:'Escrita'})[m.k]).length;
+   e.textContent=`Sessões: ${h.length} · Conhecimentos: ${c} · Testes: nenhum (Etapa 5) · Pontuação: não avaliado`});
+  const q=$('kQ').value,f=$('kF').value,list=(await Know.list(q)).filter(k=>!f||k.cat===f);
+  $('klist').innerHTML=list.length?list.map(k=>`<div class="item"><div><b>${esc(k.title)}</b><div class="mut">${esc(k.cat)}${k.src?' · '+esc(k.src):''}${k.rev>1?' · rev '+k.rev:''}</div><div>${esc(k.text.slice(0,160))}${k.text.length>160?'…':''}</div></div><div style="display:grid;gap:6px"><button data-ed="${k.id}">Editar</button><button data-del="${k.id}">Excluir</button></div></div>`).join(''):'<p class="mut">Nada encontrado.</p>';
+  $('hist').innerHTML=hi.length?hi.slice().reverse().slice(0,20).map(h=>`<div class="item"><div><b>${MODS.find(m=>m.k===h.mod).n}</b> · ${new Date(h.start).toLocaleString()}<div class="mut">${((h.end-h.start)/1000).toFixed(1)} s · etapas: ${h.stepsOk} ok, ${h.stepsFail} falha · fontes examinadas: ${h.measured.sources} · armazenados: ${h.measured.knowledge} · duplicados: ${h.measured.duplicates||0} · rejeitados: ${h.measured.rejected||0}</div><div class="mut">${esc(h.note)}</div></div></div>`).join(''):'Nenhuma sessão ainda.';
+  const bk=(await Store.all('backups')).reverse();
+  $('blist').innerHTML=bk.length?bk.map(b=>`<div class="item"><div>${new Date(b.ts).toLocaleString()} · ${b.manual?'manual':'automático'}<div class="mut">${(b.size/1024).toFixed(1)} KB</div></div><button data-rb="${b.id}">Restaurar</button></div>`).join(''):'<p class="mut">Nenhum backup ainda.</p>';
+  try{const e=await navigator.storage.estimate();$('stor').textContent=e.usage!=null?`Uso do armazenamento: ${(e.usage/1048576).toFixed(2)} MB de ${(e.quota/1048576).toFixed(0)} MB (estimativa do navegador).`:''}catch(x){$('stor').textContent=''}},
+ init(){
+  const tabs=[['painel','Painel'],['treinar','Treinar'],['memoria','Memória'],['aval','Avaliação'],['rede','Rede'],['projetos','Projetos'],['console','Console'],['config','Config']];
+  $('nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
+  const go=t=>{document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))};
+  $('nav').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};go('painel');
+  $('scores').innerHTML=['Geral','Programação','Gramática','Correção de erros','Escrita','Raciocínio lógico','Resolução de problemas','Jogos'].map(n=>`<div class="score"><b>—</b><span>${n} · não avaliado</span></div>`).join('');
+  $('kCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+  $('kF').innerHTML='<option value="">Todas as categorias</option>'+CATS.map(c=>`<option>${c}</option>`).join('');
+  UI.renderMods();UI.busy(false);
+  const c=Ckpt.load();if(c&&c.keys&&c.keys.length){$('resume').hidden=false;$('resume').innerHTML=`<h2>Treinamento interrompido</h2><p class="mut">A página foi fechada durante um treinamento. Retomar recomeça pela modalidade ${MODS.find(m=>m.k===c.keys[0]).n}; o que já foi armazenado não é duplicado.</p><div class="row"><button class="pri" id="rsm">Retomar</button><button id="rsd">Descartar</button></div>`;$('rsm').onclick=()=>{$('resume').hidden=true;Trainer.run(c.keys,c.all)};$('rsd').onclick=()=>{Ckpt.clear();$('resume').hidden=true}}
+  $('btnAll').onclick=()=>Trainer.run(MODS.map(m=>m.k),true);
+  $('mods').onclick=e=>{const k=e.target.dataset.k;if(k)k==='all'?Trainer.run(MODS.map(m=>m.k),true):Trainer.run([k])};
+  $('btnPause').onclick=()=>{$('btnPause').textContent=Trainer.pause()?'Retomar':'Pausar'};
+  $('btnStop').onclick=()=>Trainer.stop();
+  UI.editId=null;const clr=()=>{['kTitle','kText','kSrc'].forEach(i=>$(i).value='');UI.editId=null;$('kAdd').textContent='Salvar conhecimento';$('kCancel').hidden=true};
+  $('kAdd').onclick=async()=>{const v={title:$('kTitle').value,text:$('kText').value,cat:$('kCat').value,src:$('kSrc').value};try{if(UI.editId){await Know.update(UI.editId,v);Log.info('Conhecimento atualizado.')}else{await Know.add(v);Log.info('Conhecimento salvo.')}clr();Know.touch()}catch(e){UI.toast(e.message)}UI.refresh()};
+  $('kCancel').onclick=clr;$('kF').onchange=()=>UI.refresh();
+  $('kQ').oninput=()=>UI.refresh();
+  $('klist').onclick=async e=>{const d=e.target.dataset;if(d.del&&await UI.ask('Excluir este conhecimento? Um backup será criado antes.')){await Know.snapshot();await Know.remove(Number(d.del));UI.refresh()}
+   if(d.ed){const k=await Store.get('knowledge',Number(d.ed));if(k){UI.editId=k.id;$('kTitle').value=k.title;$('kText').value=k.text;$('kCat').value=k.cat;$('kSrc').value=k.src;$('kAdd').textContent='Atualizar conhecimento';$('kCancel').hidden=false;window.scrollTo(0,0)}}};
+  $('exp').onclick=()=>Perm.saveToDevice();
+  $('imp').onclick=()=>$('file').click();
+  $('file').onchange=async e=>{try{const n=await Know.restore(await e.target.files[0].text());Log.info(`Backup restaurado: ${n} novos conhecimentos.`)}catch(x){UI.toast(x.message)}e.target.value='';UI.refresh()};
+  $('clrCon').onclick=()=>$('con').textContent='';
+  UI.nnShow=()=>{const s=NN.status();$('nnstat').innerHTML=s;$('nnsum').innerHTML=s};
+  $('nnTrain').onclick=async()=>{const bt=$('nnTrain'),bp=$('nnPause'),bs=$('nnStop');bt.disabled=true;bp.disabled=bs.disabled=false;UI.setState('training');
+   try{await NN.run((e,n,l)=>{$('nnbar').style.width=(e/n*100)+'%';$('nnprog').textContent=`Época ${e}/${n} · perda ${l.toFixed(4)}`});Log.info('Rede treinada.');UI.setState('done')}
+   catch(e){if(e.message==='stop'){Log.info('Treino da rede interrompido.');UI.setState('idle')}else{Log.err('Rede: '+e.message);UI.setState('error');UI.toast(e.message)}}
+   bt.disabled=false;bp.disabled=bs.disabled=true;bp.textContent='Pausar';UI.nnShow()};
+  $('nnPause').onclick=()=>{const p=NN.pause();$('nnPause').textContent=p?'Retomar':'Pausar';UI.setState(p?'paused':'training')};
+  $('nnStop').onclick=()=>NN.stop();
+  $('nnSan').onclick=async()=>{$('nnSan').disabled=true;UI.setState('testing');const r=await NN.sanity();$('nnsanres').textContent=`${r.valAcc>=0.9?'PASSOU':'FALHOU'}: acurácia de validação ${(r.valAcc*100).toFixed(0)}% (n=${r.nVal}), treino ${(r.trainAcc*100).toFixed(0)}%, perda final ${r.hist[r.hist.length-1].toFixed(3)}. Dados sintéticos; não altera o modelo salvo.`;UI.setState('done');$('nnSan').disabled=false};
+  $('nnTry').onclick=()=>{try{$('nnout').innerHTML=NN.classify($('nnIn').value).map(x=>`${x[0]}: ${(x[1]*100).toFixed(1)}%`).join('<br>')}catch(e){$('nnout').textContent=e.message}};
+  $('evRun').onclick=()=>UI.runEval(false);$('evCal').onclick=()=>UI.runEval(true);
+  $('bNow').onclick=async()=>{await Know.snapshot(true);Log.info('Backup criado.');UI.refresh()};
+  $('blist').onclick=async e=>{const id=e.target.dataset.rb;if(id&&await UI.ask('Restaurar este backup? Os dados atuais serão substituídos, mas um backup do estado atual será criado antes.')){try{await Know.restoreBackup(Number(id));Log.info('Backup restaurado.')}catch(x){UI.toast(x.message)}UI.refresh()}};
+  $('cAuto').checked=Config.get('auto');$('cAuto').onchange=e=>Config.set('auto',e.target.checked);
+  $('cEco').checked=Config.get('eco');$('cEco').onchange=e=>Config.set('eco',e.target.checked);
+  $('cTheme').value=Config.get('theme');const th=()=>{const v=Config.get('theme');v==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',v)};th();
+  $('cTheme').onchange=e=>{Config.set('theme',e.target.value);th()};
+  $('wipe').onclick=async()=>{if(await UI.ask('Apagar TODOS os dados da Rob AI? Faça um backup antes.')&&await UI.ask('Tem certeza? Isso não pode ser desfeito.')){await Store.clear('knowledge');await Store.clear('history');await Store.clear('backups');await Store.clear('evals');await Store.clear('model');await NN.load();Log.info('Dados apagados.');UI.refresh()}}}};
+
+/* --- Permissão de armazenamento --- */
+const Perm={
+ async persisted(){try{return navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():null}catch(e){return null}},
+ async show(){const p=await Perm.persisted();let q='';
+  try{const e=await navigator.storage.estimate();q=e.quota?` Uso: ${(e.usage/1048576).toFixed(2)} MB de ${(e.quota/1048576).toFixed(0)} MB.`:''}catch(e){}
+  const t=$('permTxt');if(t)t.textContent=(p===true?'Armazenamento persistente: PERMITIDO. O navegador não apaga os dados automaticamente.':p===false?'Armazenamento persistente: NÃO permitido. O navegador pode apagar os dados se faltar espaço.':'Este navegador não informa o estado da permissão.')+q;
+  const b=$('permBar');if(b)b.hidden=(p!==false)},
+ async request(){
+  if(!(navigator.storage&&navigator.storage.persist)){UI.toast('Este navegador não permite pedir armazenamento persistente. Use "Salvar backup no celular".');return false}
+  let ok=false;try{ok=await navigator.storage.persist()}catch(e){Log.err('Pedido de armazenamento falhou: '+e)}
+  Log.info('Armazenamento persistente: '+(ok?'concedido':'não concedido'));
+  if(!ok)UI.toast('O navegador não concedeu. Dica: no Chrome, abra o menu ⋮ → "Adicionar à tela inicial" / "Instalar app" e tente de novo. Enquanto isso, use "Salvar backup no celular".');
+  await Perm.show();return ok},
+ async saveToDevice(){
+  const json=await Know.exportAll(),name='robai-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  if(window.showSaveFilePicker){
+   try{const h=await window.showSaveFilePicker({suggestedName:name,types:[{description:'Backup Rob AI',accept:{'application/json':['.json']}}]});
+    const w=await h.createWritable();await w.write(json);await w.close();Log.info('Backup salvo no celular: '+h.name);UI.toast('Backup salvo: '+h.name);return}
+   catch(e){if(e&&e.name==='AbortError')return;Log.err('Seletor de arquivos falhou, usando download: '+e)}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);Log.info('Backup baixado para a pasta Downloads: '+name);UI.toast('Backup baixado: '+name)}};
+
+/* --- Inicialização --- */
+(async()=>{UI.init();
+ try{await Store.open();Log.info('IndexedDB aberto.');UI.refresh();UI.renderEval();await NN.load();UI.nnShow();
+  $('permAsk').onclick=$('permAsk2').onclick=()=>Perm.request();
+  $('permSave').onclick=$('permSave2').onclick=()=>Perm.saveToDevice();
+  if(navigator.storage&&navigator.storage.persist){try{const p=await navigator.storage.persist();Log.info('Armazenamento persistente: '+(p?'concedido':'não concedido'))}catch(e){}}
+  await Perm.show()}
+ catch(e){UI.setState('error');Log.err('Armazenamento indisponível: '+e)}})();
+</script>
+</body>
+</html>
